@@ -16,7 +16,7 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 
 ### Fixed
 
-- Enabled Tempo `metrics_generator` in `monitoring/values.yaml` (span_metrics + service_graphs, remote-write to `monitoring-kube-prometheus-prometheus:9090/api/v1/write`) and pushed to `home-infra-gitops` — fixes TraceQL metrics queries (e.g. `... | rate()`) failing with "error finding generators: empty ring" because the generator was disabled in chart defaults (no `metrics_generator` block rendered). Also added Tempo ServiceMonitor. ArgoCD self-heal pending sync.
+- Fixed Tempo TraceQL metrics queries (`... | rate() by(...)`) failing with "error querying generators in Querier.queryRangeRecent: error finding generators: empty ring". Root cause was twofold, both fixed in `monitoring/values.yaml` (pushed to `home-infra-gitops`, ArgoCD self-healed): (1) `tempo.tempo.metricsGenerator.enabled: true` with remote-write to `monitoring-kube-prometheus-prometheus.monitoring.svc:9090/api/v1/write` so the generator block renders and the ring has an ACTIVE instance; (2) processors enabled via `tempo.tempo.overrides.defaults.metrics_generator.processors: [service-graphs, span-metrics, local-blocks]` — processors are off by default and local-blocks is required for `| rate()` on recent data in Tempo 2.x. Verified: the failing query now returns HTTP 200, and Prometheus receives `traces_spanmetrics_calls_total` / `traces_service_graph_request_total` via remote write.
 
 ### Added
 
