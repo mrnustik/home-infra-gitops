@@ -50,6 +50,10 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 
 - Ran `scripts/cluster-dashboards.sh up`: all 7 port-forwards active and verified (longhorn :8081 200, argocd :8443 307, grafana :3000 302, prometheus :9090 302, alertmanager :9093 ready, loki :3100 ready, tempo :3200 ready). Grafana/alertmanager/loki/tempo forwards initially died (stale PIDs from an earlier session); restarted successfully. Read-only check, no cluster changes.
 
+### Changed
+
+- Stopped Grafana admin password rotating on every ArgoCD sync: switched `monitoring/values.yaml` from generated `adminPassword` to `existingSecret: monitoring-grafana`, so the chart reuses the existing secret (current password `<redacted>`, user `admin`) instead of regenerating. Stack Synced/Healthy; password verified stable across syncs. Pushed to home-infra-gitops.
+
 ### Notes
 
 - Loki chart v6.46.0 (Loki 3.5.7) generated an invalid `common.storage.filesystem.directory` config field causing CrashLoopBackOff; worked around with `loki.structuredConfig`, but the stack was rolled back per user request before reaching a fully healthy state.
