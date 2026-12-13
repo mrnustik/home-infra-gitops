@@ -38,6 +38,10 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 
 - Disabled Loki chunks/results memcached caches in `monitoring/values.yaml` (single node ran out of schedulable memory; node at 81% RAM) and pushed to `home-infra-gitops` — ArgoCD self-healed the change. Loki itself is Running 2/2; full stack Synced.
 
+### Changed
+
+- Removed Loki memcached chunks/results caches (values + deleted leftover StatefulSets/Services that ArgoCD prune kept recreating due to a stale sync revision). Monitoring stack now fully Running and Healthy in namespace `monitoring`: Prometheus, Grafana, Alertmanager, Loki (2/2), Tempo, node-exporter. Node `bolofar` at 80% memory. Git history author rewritten to Michal Mrnuštík and force-pushed.
+
 ### Notes
 
 - Loki chart v6.46.0 (Loki 3.5.7) generated an invalid `common.storage.filesystem.directory` config field causing CrashLoopBackOff; worked around with `loki.structuredConfig`, but the stack was rolled back per user request before reaching a fully healthy state.
