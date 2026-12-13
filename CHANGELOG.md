@@ -26,6 +26,10 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 
 - Copied the monitoring umbrella Helm chart from `old-infra-gitops/monitoring` to `local-infra/monitoring/` (source untouched) and bumped dependency versions to latest: kube-prometheus-stack 67.3.1→96.2.1, loki 6.24.0→21.6.7 (repo moved to grafana-community/helm-charts), tempo 1.16.0→1.26.5 (repo moved to grafana-community/helm-charts). Repo-only change; not applied to the cluster.
 
+### Added
+
+- Initialized git in `local-infra/` (branch `main`), added `.gitignore` excluding `k3s-ansible/` (nested upstream clone) and `monitoring/charts/`+`Chart.lock` (vendored helm deps not committed), committed all manifests and pushed to GitHub repo `github.com/mrnustik/home-infra-gitops` (renamed from `local-infra`, visibility set to public). Repo-only change; cluster untouched.
+
 ### Notes
 
 - Loki chart v6.46.0 (Loki 3.5.7) generated an invalid `common.storage.filesystem.directory` config field causing CrashLoopBackOff; worked around with `loki.structuredConfig`, but the stack was rolled back per user request before reaching a fully healthy state.
