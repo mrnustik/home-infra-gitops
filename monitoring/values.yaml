@@ -15,6 +15,53 @@ kube-prometheus-stack:
     alertmanagerInstanceNamespaces: ''
     thanosRulerInstanceNamespaces: ''
 
+  grafana:
+    sidecar:
+      datasources:
+        # Link exemplars in the Prometheus datasource to traces in Tempo
+        exemplarTraceIdDestinations:
+          datasourceUid: tempo
+          traceIdLabelName: trace_id
+          urlDisplayLabel: View traces
+    # Additional datasources, rendered into the grafana-datasource ConfigMap
+    # (Prometheus + Alertmanager are provisioned automatically by the chart)
+    additionalDataSources:
+      - name: Loki
+        type: loki
+        uid: loki
+        access: proxy
+        url: http://monitoring-loki.monitoring.svc:3100
+        isDefault: false
+        editable: true
+        jsonData:
+          maxLines: 1000
+          derivedFields:
+            - name: TraceID
+              matcherRegex: "traceID=(\\w+)"
+              datasourceUid: tempo
+      - name: Tempo
+        type: tempo
+        uid: tempo
+        access: proxy
+        url: http://monitoring-tempo.monitoring.svc:3200
+        isDefault: false
+        editable: true
+        jsonData:
+          tracesToLogsV2:
+            - datasourceUid: loki
+              tags: ['job', 'instance', 'pod', 'namespace']
+              filterByTraceID: false
+              filterBySpanID: false
+              customQuery: false
+              spanStartTimeShift: 1h
+              spanEndTimeShift: '-1h'
+          nodeGraph:
+            enabled: true
+          serviceMap:
+            datasourceUid: prometheus
+          search:
+            hide: false
+
 loki:
   loki:
     auth_enabled: false
