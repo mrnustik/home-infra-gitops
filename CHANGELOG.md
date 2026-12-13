@@ -42,6 +42,10 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 
 - Removed Loki memcached chunks/results caches (values + deleted leftover StatefulSets/Services that ArgoCD prune kept recreating due to a stale sync revision). Monitoring stack now fully Running and Healthy in namespace `monitoring`: Prometheus, Grafana, Alertmanager, Loki (2/2), Tempo, node-exporter. Node `bolofar` at 80% memory. Git history author rewritten to Michal Mrnuštík and force-pushed.
 
+### Ops
+
+- Ran `scripts/cluster-dashboards.sh up`: all 7 port-forwards active and verified (longhorn :8081 200, argocd :8443 307, grafana :3000 302, prometheus :9090 302, alertmanager :9093 ready, loki :3100 ready, tempo :3200 ready). Grafana/alertmanager/loki/tempo forwards initially died (stale PIDs from an earlier session); restarted successfully. Read-only check, no cluster changes.
+
 ### Notes
 
 - Loki chart v6.46.0 (Loki 3.5.7) generated an invalid `common.storage.filesystem.directory` config field causing CrashLoopBackOff; worked around with `loki.structuredConfig`, but the stack was rolled back per user request before reaching a fully healthy state.
