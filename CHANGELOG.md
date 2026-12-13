@@ -14,6 +14,10 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 
 ## 2026-12-13
 
+### Fixed
+
+- Enabled Tempo `metrics_generator` in `monitoring/values.yaml` (span_metrics + service_graphs, remote-write to `monitoring-kube-prometheus-prometheus:9090/api/v1/write`) and pushed to `home-infra-gitops` — fixes TraceQL metrics queries (e.g. `... | rate()`) failing with "error finding generators: empty ring" because the generator was disabled in chart defaults (no `metrics_generator` block rendered). Also added Tempo ServiceMonitor. ArgoCD self-heal pending sync.
+
 ### Added
 
 - Drafted and applied ArgoCD Application `monitoring` (manifest `argocd/monitoring-application.yaml`) deploying the full Grafana stack into namespace `monitoring`: kube-prometheus-stack (Prometheus 30d/20Gi, Grafana 5Gi, Alertmanager 2Gi), Loki SingleBinary (20Gi, filesystem storage), Tempo (20Gi) — via `kubectl apply`, automated sync/selfHeal/prune.
