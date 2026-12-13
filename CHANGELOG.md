@@ -58,6 +58,10 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 
 - Grafana login was broken (401) because the secret password and Grafana's internal DB password had diverged across syncs. Reset by writing `admin-user`/`admin-password` into secret `monitoring-grafana` (`admin` / `<redacted>`), force-restarting Grafana pods, and re-establishing the port-forward. Login verified via `/api/user` (200). Password now stable across ArgoCD syncs thanks to `existingSecret`.
 
+### Fixed
+
+- Grafana 401 again: a later ArgoCD sync had re-rotated the secret password (`<redacted>`) out of sync with Grafana's internal DB password. Replaced secret `monitoring-grafana` with `admin`/`<redacted>`, force-deleted the Grafana pod so it picks up the secret on boot, restarted the port-forward. Login API returns 200.
+
 ### Notes
 
 - Loki chart v6.46.0 (Loki 3.5.7) generated an invalid `common.storage.filesystem.directory` config field causing CrashLoopBackOff; worked around with `loki.structuredConfig`, but the stack was rolled back per user request before reaching a fully healthy state.
