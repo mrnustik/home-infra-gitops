@@ -1,28 +1,17 @@
 kube-prometheus-stack:
   grafana:
-    # Pin the admin password so ArgoCD syncs don't rotate it. For a public
-    # repo, override at deploy time via --set or an external secret instead.
-    # Existing secret wins over adminPassword, so the password is stable
-    # across syncs. The secret holds the password currently set in Grafana.
-    existingSecret: monitoring-grafana
+    # Use the pre-existing secret for admin credentials so the Grafana admin
+    # password is stable across ArgoCD syncs (chart's default renders a
+    # random adminPassword into the secret on every sync, which desyncs it
+    # from Grafana's internal DB and causes 401s). The secret
+    # monitoring/monitoring-grafana holds the password currently set in
+    # Grafana. NOTE: keep a single grafana: block — duplicate keys would
+    # silently shadow this one and re-enable per-sync password rotation.
+    admin:
+      existingSecret: monitoring-grafana
+      userKey: admin-user
+      passwordKey: admin-password
     adminUser: admin
-  prometheus:
-    prometheusSpec:
-      enableRemoteWriteReceiver: true
-      ruleSelectorNilUsesHelmValues: false
-      serviceMonitorSelectorNilUsesHelmValues: false
-      podMonitorSelectorNilUsesHelmValues: false
-      probeSelectorNilUsesHelmValues: false
-      scrapeConfigSelectorNilUsesHelmValues: false
-
-  prometheusOperator:
-    namespaces: ''
-    denyNamespaces: ''
-    prometheusInstanceNamespaces: ''
-    alertmanagerInstanceNamespaces: ''
-    thanosRulerInstanceNamespaces: ''
-
-  grafana:
     sidecar:
       datasources:
         # Link exemplars in the Prometheus datasource to traces in Tempo
@@ -68,6 +57,21 @@ kube-prometheus-stack:
             datasourceUid: prometheus
           search:
             hide: false
+  prometheus:
+    prometheusSpec:
+      enableRemoteWriteReceiver: true
+      ruleSelectorNilUsesHelmValues: false
+      serviceMonitorSelectorNilUsesHelmValues: false
+      podMonitorSelectorNilUsesHelmValues: false
+      probeSelectorNilUsesHelmValues: false
+      scrapeConfigSelectorNilUsesHelmValues: false
+
+  prometheusOperator:
+    namespaces: ''
+    denyNamespaces: ''
+    prometheusInstanceNamespaces: ''
+    alertmanagerInstanceNamespaces: ''
+    thanosRulerInstanceNamespaces: ''
 
 loki:
   loki:
