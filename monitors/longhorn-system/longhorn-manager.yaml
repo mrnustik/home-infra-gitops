@@ -1,0 +1,18 @@
+# Scrapes Longhorn manager metrics (volumes, replicas, node status).
+# longhorn-backend svc fronts the longhorn-manager pods on port 9500 ("manager").
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: longhorn-manager
+  namespace: longhorn-system
+  labels:
+    app: longhorn-manager
+spec:
+  selector:
+    matchLabels:
+      app: longhorn-manager
+  endpoints:
+    - port: manager
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s

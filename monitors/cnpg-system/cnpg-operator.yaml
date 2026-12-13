@@ -1,0 +1,18 @@
+# Scrapes the CloudNativePG operator's own metrics (reconciliation, wal, etc.).
+# The operator exposes them on pod port 8080 ("metrics"); there is no metrics
+# Service in cnpg-system, so a PodMonitor is used.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: cnpg-controller-manager
+  namespace: cnpg-system
+  labels:
+    app.kubernetes.io/name: cloudnative-pg
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cloudnative-pg
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
