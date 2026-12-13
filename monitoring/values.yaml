@@ -44,6 +44,13 @@ loki:
   singleBinary:
     replicas: 1
 
+  # Single-node cluster: run caches in-memory instead of memcached to avoid
+  # the extra pods that don't fit in node memory.
+  chunksCache:
+    enabled: false
+  resultsCache:
+    enabled: false
+
   # Zero out replica counts of other deployment modes
   backend:
     replicas: 0

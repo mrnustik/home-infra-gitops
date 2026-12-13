@@ -30,6 +30,10 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 
 - Initialized git in `local-infra/` (branch `main`), added `.gitignore` excluding `k3s-ansible/` (nested upstream clone) and `monitoring/charts/`+`Chart.lock` (vendored helm deps not committed), committed all manifests and pushed to GitHub repo `github.com/mrnustik/home-infra-gitops` (renamed from `local-infra`, visibility set to public). Repo-only change; cluster untouched.
 
+### Added
+
+- Created `argocd/monitoring-application.yaml`: ArgoCD Application `monitoring` pointing at `monitoring/` path in `github.com/mrnustik/home-infra-gitops` (main), destination namespace `monitoring`, automated sync/selfHeal/prune. Committed and pushed to the repo. Registered the public repo in ArgoCD (HTTPS, no credentials needed) and applied the Application to the cluster via `kubectl apply` — ArgoCD is syncing the stack (kube-prometheus-stack 96.2.1 + loki 21.6.7 + tempo 1.26.5) into namespace `monitoring`.
+
 ### Notes
 
 - Loki chart v6.46.0 (Loki 3.5.7) generated an invalid `common.storage.filesystem.directory` config field causing CrashLoopBackOff; worked around with `loki.structuredConfig`, but the stack was rolled back per user request before reaching a fully healthy state.
