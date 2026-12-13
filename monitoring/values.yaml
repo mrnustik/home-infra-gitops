@@ -50,6 +50,10 @@ loki:
     enabled: false
   resultsCache:
     enabled: false
+  # memcached endpoints still referenced by the generated config; point them
+  # at the (disabled) in-pod cache names so no extra pods are created.
+  memcached:
+    enabled: false
 
   # Zero out replica counts of other deployment modes
   backend:
