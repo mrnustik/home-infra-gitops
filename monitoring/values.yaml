@@ -2,7 +2,10 @@ kube-prometheus-stack:
   grafana:
     # Pin the admin password so ArgoCD syncs don't rotate it. For a public
     # repo, override at deploy time via --set or an external secret instead.
-    adminPassword: "ChangeMe-StrongPassword-123"
+    # Existing secret wins over adminPassword, so the password is stable
+    # across syncs. The secret holds the password currently set in Grafana.
+    existingSecret: monitoring-grafana
+    adminUser: admin
   prometheus:
     prometheusSpec:
       enableRemoteWriteReceiver: true
