@@ -34,6 +34,10 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 
 - Created `argocd/monitoring-application.yaml`: ArgoCD Application `monitoring` pointing at `monitoring/` path in `github.com/mrnustik/home-infra-gitops` (main), destination namespace `monitoring`, automated sync/selfHeal/prune. Committed and pushed to the repo. Registered the public repo in ArgoCD (HTTPS, no credentials needed) and applied the Application to the cluster via `kubectl apply` — ArgoCD is syncing the stack (kube-prometheus-stack 96.2.1 + loki 21.6.7 + tempo 1.26.5) into namespace `monitoring`.
 
+### Changed
+
+- Disabled Loki chunks/results memcached caches in `monitoring/values.yaml` (single node ran out of schedulable memory; node at 81% RAM) and pushed to `home-infra-gitops` — ArgoCD self-healed the change. Loki itself is Running 2/2; full stack Synced.
+
 ### Notes
 
 - Loki chart v6.46.0 (Loki 3.5.7) generated an invalid `common.storage.filesystem.directory` config field causing CrashLoopBackOff; worked around with `loki.structuredConfig`, but the stack was rolled back per user request before reaching a fully healthy state.
