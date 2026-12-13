@@ -126,3 +126,31 @@ loki:
     replicas: 0
   bloomGateway:
     replicas: 0
+
+# Tempo: enable the metrics generator so TraceQL metrics queries (| rate(),
+# span metrics, service graphs) work — without it the generator ring is empty
+# and the querier returns "empty ring". Generated metrics remote-write to
+# Prometheus. Storage stays on tmpfs (ephemeral) like the rest of the
+# single-node deployment.
+tempo:
+  tempo:
+    metricsGenerator:
+      enabled: true
+      remoteWriteUrl: http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090/api/v1/write
+      processor:
+        service_graphs:
+          wait: 10s
+          max_items: 10000
+        span_metrics:
+          enable_target_info: true
+      registry:
+        collection_interval: 15s
+        external_labels:
+          cluster: bolofar
+      storage:
+        path: /tmp/tempo-metrics-generator
+      traces_storage:
+        path: /tmp/traces
+  # Expose the metrics-generator ring status for debugging
+  serviceMonitor:
+    enabled: true
