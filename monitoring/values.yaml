@@ -136,9 +136,11 @@ loki:
 
 # Tempo: enable the metrics generator so TraceQL metrics queries (| rate(),
 # span metrics, service graphs) work — without it the generator ring is empty
-# and the querier returns "empty ring". Generated metrics remote-write to
-# Prometheus. Storage stays on tmpfs (ephemeral) like the rest of the
-# single-node deployment.
+# and the querier returns "empty ring". Processors must also be listed in
+# overrides.defaults.metrics_generator.processors (they are disabled by
+# default); local-blocks is required for TraceQL metrics on recent data in
+# Tempo 2.x. Generated metrics remote-write to Prometheus. Storage stays on
+# tmpfs (ephemeral) like the rest of the single-node deployment.
 tempo:
   tempo:
     metricsGenerator:
@@ -150,6 +152,9 @@ tempo:
           max_items: 10000
         span_metrics:
           enable_target_info: true
+        local_blocks:
+          flush_to_storage: true
+          max_block_duration: 1m
       registry:
         collection_interval: 15s
         external_labels:
@@ -158,6 +163,13 @@ tempo:
         path: /tmp/tempo-metrics-generator
       traces_storage:
         path: /tmp/traces
+    overrides:
+      defaults:
+        metrics_generator:
+          processors:
+            - service-graphs
+            - span-metrics
+            - local-blocks
   # Expose the metrics-generator ring status for debugging
   serviceMonitor:
     enabled: true
