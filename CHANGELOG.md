@@ -1,0 +1,40 @@
+# Cluster Changelog
+
+Changelog for all changes made to the k3s cluster by the assistant (context `k3s-ansible`, node `bolofar`).
+
+## Changelog policy
+
+- **Every change the assistant makes to the cluster must be recorded here**, no exceptions — whether applied directly with `kubectl`, via an ArgoCD `Application` (e.g. files in `argocd/`), via Ansible (`ansible-playbooks/`), or any other tool.
+- Record the entry **in the same session as the change**, before moving on to anything else.
+- One bullet per change, under the matching category, newest entries at the top of each category.
+- Entry format: `- <what changed> (<how it was applied>: <command/manifest/namespace/resource>) — <why/result>`.
+- Entries are grouped by date (`## YYYY-MM-DD`). Use the current date when adding an entry; create the section if it doesn't exist yet, keeping sections in descending date order.
+- If a change is reverted, add a new `### Reverted` entry referencing the original — never delete history.
+- Read-only commands (`kubectl get`, `describe`, `logs`, ...) are not changes and do not need entries.
+
+## 2026-12-13
+
+### Added
+
+- Drafted and applied ArgoCD Application `monitoring` (manifest `argocd/monitoring-application.yaml`) deploying the full Grafana stack into namespace `monitoring`: kube-prometheus-stack (Prometheus 30d/20Gi, Grafana 5Gi, Alertmanager 2Gi), Loki SingleBinary (20Gi, filesystem storage), Tempo (20Gi) — via `kubectl apply`, automated sync/selfHeal/prune.
+
+### Removed
+
+- Deleted ArgoCD Application `monitoring` and namespace `monitoring` (cascade removed all Prometheus/Grafana/Alertmanager/Loki/Tempo pods, PVCs and Longhorn PVs); deleted the draft manifest `argocd/monitoring-application.yaml`. Cluster restored to pre-monitoring state — only `cloudnative-pg-operator`, `longhorn` and `shelfie` Applications remain in ArgoCD.
+
+### Added
+
+- Copied the monitoring umbrella Helm chart from `old-infra-gitops/monitoring` to `local-infra/monitoring/` (source untouched) and bumped dependency versions to latest: kube-prometheus-stack 67.3.1→96.2.1, loki 6.24.0→21.6.7 (repo moved to grafana-community/helm-charts), tempo 1.16.0→1.26.5 (repo moved to grafana-community/helm-charts). Repo-only change; not applied to the cluster.
+
+### Notes
+
+- Loki chart v6.46.0 (Loki 3.5.7) generated an invalid `common.storage.filesystem.directory` config field causing CrashLoopBackOff; worked around with `loki.structuredConfig`, but the stack was rolled back per user request before reaching a fully healthy state.
+
+### Baseline (pre-existing, not applied by the assistant)
+
+- ArgoCD Applications already managing the cluster: `cloudnative-pg-operator` (cnpg-system, manifests in `argocd/cloudnative-pg-application.yaml`) and `longhorn` (longhorn-system, manifests in `argocd/longhorn-application.yaml`).
+- Node `bolofar` (control-plane), k3s v1.37.2+k3s1, 50 days uptime.
+
+### Added
+
+- Established this changelog and the policy above, so every future cluster change gets a changelog entry (file: `CHANGELOG.md` at repo root).

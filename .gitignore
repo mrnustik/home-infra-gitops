@@ -1,0 +1,6 @@
+# Nested clone of upstream rancher/k3s-ansible — reference only, not our infra
+k3s-ansible/
+
+# Vendored helm dependencies — rebuilt via `helm dependency build` (not committed)
+monitoring/charts/
+monitoring/Chart.lock
