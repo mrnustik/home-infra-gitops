@@ -12,6 +12,12 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 - If a change is reverted, add a new `### Reverted` entry referencing the original — never delete history.
 - Read-only commands (`kubectl get`, `describe`, `logs`, ...) are not changes and do not need entries.
 
+## 2026-12-14
+
+### Fixed
+
+- Installed `nfs-common` on node `bolofar` (192.168.1.111) via `ssh 192.168.1.111 'sudo apt-get install -y nfs-common'` (apt package, provides `/sbin/mount.nfs`) — Longhorn serves ReadWriteMany volumes over NFS via its share-manager, and the k3s node was missing the `mount.nfs` helper, so mounting the new `shelfie-covers` RWX PVC failed with `mount -t nfs ... bad option; ... you might need a /sbin/mount.<type> helper program` (kubelet `FailedMount` on the shelfie-api/shelfie-client pods; share-manager ganesha also logged errors while the node briefly went NotReady). After installing, the PVC mounted and the new shelfie-api/shelfie-client pods came up. Should be automated: add an Ansible task (e.g. in `ansible-playbooks/`) installing `nfs-common` on all k3s nodes so future nodes get it at provisioning time.
+
 ## 2026-12-13
 
 ### Added
