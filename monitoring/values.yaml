@@ -65,6 +65,22 @@ kube-prometheus-stack:
       podMonitorSelectorNilUsesHelmValues: false
       probeSelectorNilUsesHelmValues: false
       scrapeConfigSelectorNilUsesHelmValues: false
+      # Node bolofar has ~5.2Gi RAM and runs at ~80% memory. Prometheus was the
+      # single biggest consumer (~1Gi RSS) with no resources set at all, and
+      # 30d retention blowing past the disk budget. Shrink retention and
+      # scrape frequency, and cap it with a memory limit so a runaway Prometheus
+      # gets OOM-killed by the container runtime instead of pushing the whole
+      # node into kubelet eviction.
+      retention: 5d
+      retentionSize: 6GB
+      scrapeInterval: 60s
+      evaluationInterval: 60s
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          memory: 1500Mi
 
   prometheusOperator:
     namespaces: ''
