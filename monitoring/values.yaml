@@ -143,9 +143,19 @@ loki:
 # and the querier returns "empty ring". Processors must also be listed in
 # overrides.defaults.metrics_generator.processors (they are disabled by
 # default); local-blocks is required for TraceQL metrics on recent data in
-# Tempo 2.x. Generated metrics remote-write to Prometheus. Storage stays on
-# tmpfs (ephemeral) like the rest of the single-node deployment.
+# Tempo 2.x. Generated metrics remote-write to Prometheus. Trace blocks, the
+# trace WAL and the metrics-generator WAL/blocks live on a Longhorn PVC
+# mounted at /var/tempo (persistence below), so traces survive pod restarts
+# and node reboots — previously they sat in the ephemeral container layer
+# (/var/tempo) and an emptyDir (/tmp) and were lost on every restart.
+# NOTE: enabling persistence adds a volumeClaimTemplates entry to the
+# monitoring-tempo StatefulSet, which is an immutable field — the STS has to
+# be deleted (and recreated by ArgoCD) once when this change is rolled out.
 tempo:
+  persistence:
+    enabled: true
+    storageClassName: longhorn
+    size: 10Gi
   tempo:
     metricsGenerator:
       enabled: true
@@ -163,10 +173,12 @@ tempo:
         collection_interval: 15s
         external_labels:
           cluster: bolofar
+      # Generator blocks/WAL and its traces WAL on the PVC (/var/tempo)
+      # instead of the emptyDir-backed /tmp paths.
       storage:
-        path: /tmp/tempo-metrics-generator
+        path: /var/tempo/metrics-generator
       traces_storage:
-        path: /tmp/traces
+        path: /var/tempo/metrics-generator-traces
     overrides:
       defaults:
         metrics_generator:
