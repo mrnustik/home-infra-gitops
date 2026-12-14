@@ -16,6 +16,15 @@ spec:
         values: |
           preUpgradeChecker:
             jobEnabled: false
+          # k3s ships its own network policy controller and enforces NetworkPolicies.
+          # With the chart default (restrictInternalTraffic: true since v1.12.1) the
+          # longhorn-recovery-backend NetworkPolicy briefly refuses connections from
+          # share-manager pods on k3s, and nfs-ganesha treats a failed recovery-backend
+          # init as fatal (upstream longhorn/longhorn#14184), so RWX volumes get stuck
+          # with the share-manager crash-looping. Disable the internal traffic
+          # restriction: single-node home cluster, the policies are defense-in-depth only.
+          networkPolicies:
+            restrictInternalTraffic: false
   destination:
     server: https://kubernetes.default.svc
     namespace: longhorn-system
