@@ -1,0 +1,90 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: descheduler
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://kubernetes-sigs.github.io/descheduler/
+    chart: descheduler
+    targetRevision: 0.37.0
+    helm:
+      values: |
+        kind: CronJob
+        # Run every 10 min — frequent enough to rebalance after the 3 new
+        # agent nodes joined, slow enough not to churn pods constantly.
+        schedule: "*/10 * * * *"
+        # Small footprint: bolofar is memory-pressured and this runs on any node.
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 250m
+            memory: 256Mi
+        # Metrics: CronJob mode exposes no ServiceMonitor in the upstream chart,
+        # but the CronJob pod itself serves /metrics on :10258 while running.
+        # kube-prometheus-stack already scrapes node-exporter etc.; descheduler
+        # eviction metrics can be picked up later with a PodMonitor if needed.
+        deschedulerPolicy:
+          # Cap evictions per node per run so a single pass can't drain bolofar.
+          maxNoOfPodsToEvictPerNode: 5
+          profiles:
+            - name: default
+              pluginConfig:
+                - name: DefaultEvictor
+                  args:
+                    podProtections:
+                      defaultDisabled:
+                        - PodsWithLocalStorage
+                      extraEnabled:
+                        # Stateful workloads (prometheus/loki/tempo/grafana/db)
+                        # are deliberately never evicted — move those manually if needed.
+                        - PodsWithPVC
+                - name: LowNodeUtilization
+                  args:
+                    thresholds:
+                      cpu: 20
+                      memory: 20
+                      pods: 20
+                    targetThresholds:
+                      cpu: 50
+                      memory: 50
+                      pods: 50
+                - name: RemoveDuplicates
+                - name: RemovePodsHavingTooManyRestarts
+                  args:
+                    podRestartThreshold: 100
+                    includingInitContainers: true
+                - name: RemovePodsViolatingNodeAffinity
+                  args:
+                    nodeAffinityType:
+                      - requiredDuringSchedulingIgnoredDuringExecution
+                - name: RemovePodsViolatingNodeTaints
+                - name: RemovePodsViolatingInterPodAntiAffinity
+                - name: RemovePodsViolatingTopologySpreadConstraint
+              plugins:
+                balance:
+                  enabled:
+                    - RemoveDuplicates
+                    - RemovePodsViolatingTopologySpreadConstraint
+                    - LowNodeUtilization
+                deschedule:
+                  enabled:
+                    - RemovePodsHavingTooManyRestarts
+                    - RemovePodsViolatingNodeTaints
+                    - RemovePodsViolatingNodeAffinity
+                    - RemovePodsViolatingInterPodAntiAffinity
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
