@@ -14,6 +14,10 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 
 ## 2026-12-17
 
+### Fixed
+
+- Installed `nfs-common` on the three new k3s agent nodes 192.168.1.112 (boendal), .222 (bislipur), .198 (boindil) via Ansible (`ansible -i ansible-playbooks/inventory.yaml -b -m apt -a 'name=nfs-common state=present'`): after the descheduler moved shelfie pods off `bolofar`, `shelfie-api`/`shelfie-client` (RWX PVC `shelfie-covers`, served by Longhorn share-manager over NFS) got stuck `ContainerCreating` with `FailedMount ... mount failed: exit status 32` — same root cause as the 2026-12-14 `bolofar` incident (kubelet needs `/sbin/mount.nfs`). After install + pod restart, both pods Running and `shelfie` app Synced/Healthy. Also added a permanent `nfs-common` install task at the top of `ansible-playbooks/apt-upgrade.yaml` so all nodes get it on patching (closes the TODO from 2026-12-14). All 4 nodes verified to have nfs-common + /sbin/mount.nfs.
+
 ### Changed
 
 - Longhorn now uses all 4 cluster nodes for storage automatically: the three new agents joined with `longhorn-manager` DaemonSets and their default disks registered as `Ready/Schedulable` (`nodes.longhorn.io` bislipur/boendal/boindil), and Longhorn placed **3 replicas on 3 distinct nodes** for every existing volume (verified via replica CRs: e.g. loki volume replicas on boindil/boendal/bolofar, all RW in the engine's replicaModeMap, volume robustness `healthy` — the old permanent `degraded` from the single-node era is gone). No StorageClass change was needed: the `longhorn` StorageClass already has `numberOfReplicas: 3` and `defaultReplicaCount` defaults to 3. Pinned `defaultSettings.defaultReplicaCount: "3"` in `argocd/longhorn-application.yaml` (validated with `helm template --kube-version v1.37.2`, renders `default-replica-count: "3"` into the manager config; committed/pushed) so a future chart upgrade can't silently change it. New volumes (and any volume that needs replica rebuild) will now be fully redundant across nodes instead of degraded.

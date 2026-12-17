@@ -5,6 +5,14 @@
   serial: "25%"
   max_fail_percentage: 10
   tasks:
+    # Required by kubelet to mount Longhorn RWX volumes (served over NFS by the
+    # share-manager); without /sbin/mount.nfs, pods using RWX PVCs fail with
+    # "bad option; ... you might need a /sbin/mount.<type> helper program".
+    - name: Install nfs-common (mount.nfs helper for Longhorn RWX volumes)
+      ansible.builtin.apt:
+        name: nfs-common
+        state: present
+
     - name: Check for available updates
       ansible.builtin.apt:
         update_cache: yes
