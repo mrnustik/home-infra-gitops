@@ -14,6 +14,10 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 
 ## 2026-12-17
 
+### Added
+
+- Joined three new Ubuntu hosts to the k3s cluster as **agent (worker) nodes** via the upstream `k3s-ansible` playbooks: added 192.168.1.112 (`boendal`), 192.168.1.222 (`bislipur`), 192.168.1.198 (`boindil`) under a new `agent:` group in the local `k3s-ansible/inventory.yml` (gitignored working copy), then ran `ansible-playbook -i inventory.yml playbooks/site.yml --limit agent` from `k3s-ansible/` — prereq role (sysctls, policycoreutils) + `k3s_agent` role (install script `INSTALL_K3S_EXEC=agent --server https://192.168.1.111:6443`, join token from inventory var, systemd `k3s-agent` enabled/started). Recap: ok=20 changed=7 failed=0 on all three. `kubectl --context k3s-ansible get nodes` now shows all four nodes `Ready` at v1.37.2+k3s1 (`bolofar` remains the only control-plane — the server has no `cluster-init`, i.e. embedded SQLite, so only agents can be added without a cluster rebuild), `k3s-agent` service active on each, and all pods across namespaces Running (new-node DaemonSets: longhorn-manager/csi-plugin/engine-image, svclb-traefik, loki-canary). Why: grow the single-node cluster to relieve `bolofar`'s memory pressure by spreading workloads onto the 3 new 6.8Gi nodes. Note: join token is currently a weak literal in `k3s-ansible/inventory.yml` (redacted here) — rotate it and move to ansible-vault later.
+
 ### Changed
 
 - Patched all four Ubuntu hosts (192.168.1.111, .112, .222, .198) via Ansible playbook `ansible-playbooks/apt-upgrade.yaml` (`ansible-playbook -i inventory.yaml apt-upgrade.yaml`, serial 25%): apt cache update, `dist-upgrade`, autoremove+purge, autoclean on each host; recap ok=9 changed=1-2 failed=0 on all four, no reboots required (`/var/run/reboot-required` absent everywhere). Before the run, fixed `ansible-playbooks/inventory.yaml` — the newly added hosts were listed as bare YAML lines, which the inventory plugin parsed as a single bogus hostname; added the required trailing colons so each IP is its own host (verified with `ansible-inventory --graph`).
