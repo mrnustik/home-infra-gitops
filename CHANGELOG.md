@@ -12,6 +12,16 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 - If a change is reverted, add a new `### Reverted` entry referencing the original — never delete history.
 - Read-only commands (`kubectl get`, `describe`, `logs`, ...) are not changes and do not need entries.
 
+## 2026-12-17
+
+### Changed
+
+- Patched all four Ubuntu hosts (192.168.1.111, .112, .222, .198) via Ansible playbook `ansible-playbooks/apt-upgrade.yaml` (`ansible-playbook -i inventory.yaml apt-upgrade.yaml`, serial 25%): apt cache update, `dist-upgrade`, autoremove+purge, autoclean on each host; recap ok=9 changed=1-2 failed=0 on all four, no reboots required (`/var/run/reboot-required` absent everywhere). Before the run, fixed `ansible-playbooks/inventory.yaml` — the newly added hosts were listed as bare YAML lines, which the inventory plugin parsed as a single bogus hostname; added the required trailing colons so each IP is its own host (verified with `ansible-inventory --graph`).
+
+### Fixed
+
+- Configured passwordless sudo for user `mrnda` on the three newly added hosts 192.168.1.112, .222, .198 via Ansible ad-hoc command writing `/etc/sudoers.d/mrnda-nopasswd` (`mrnda ALL=(ALL) NOPASSWD:ALL`, mode 0440) — previously `become: yes` in the playbook failed there with `sudo: interactive authentication is required`, which aborted the serial run after the first host. The existing host 192.168.1.111 already had NOPASSWD sudo. The become password was supplied at runtime only and is not stored anywhere. Verified with `sudo -n true` on all three hosts.
+
 ## 2026-12-14
 
 ### Changed
