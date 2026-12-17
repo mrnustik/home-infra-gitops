@@ -25,6 +25,12 @@ spec:
           # restriction: single-node home cluster, the policies are defense-in-depth only.
           networkPolicies:
             restrictInternalTraffic: false
+          # 4 nodes in the cluster now (bolofar + 3 agents), so 3 replicas can
+          # be placed on distinct nodes — full redundancy instead of the old
+          # permanent "degraded" state on the single-node cluster. The values
+          # key is `defaultSettings.defaultReplicaCount` in chart v1.13.0.
+          defaultSettings:
+            defaultReplicaCount: "3"
   destination:
     server: https://kubernetes.default.svc
     namespace: longhorn-system
