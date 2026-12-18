@@ -12,6 +12,15 @@ kube-prometheus-stack:
       userKey: admin-user
       passwordKey: admin-password
     adminUser: admin
+    # Grafana's SQLite DB (grafana.db: alert rules, contact points, notification
+    # policies) lives in /var/lib/grafana. Without a PVC the chart defaults to
+    # an emptyDir, so EVERY pod restart/reschedule wiped all alerting config
+    # (happened 2026-12-18 when the pod moved to bislipur). Persist it on
+    # Longhorn like Loki/Tempo.
+    persistence:
+      enabled: true
+      storageClassName: longhorn
+      size: 5Gi
     sidecar:
       datasources:
         # Link exemplars in the Prometheus datasource to traces in Tempo
