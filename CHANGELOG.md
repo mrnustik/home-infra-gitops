@@ -12,6 +12,12 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 - If a change is reverted, add a new `### Reverted` entry referencing the original — never delete history.
 - Read-only commands (`kubectl get`, `describe`, `logs`, ...) are not changes and do not need entries.
 
+## 2026-12-18
+
+### Fixed
+
+- **Root-caused the lost Grafana alert rules / Discord contact point: Grafana had no persistent storage.** The `storage` volume mounted at `/var/lib/grafana` (SQLite `grafana.db` — alert rules, contact points, notification policies) was an `emptyDir`, so any pod restart/reschedule booted a fresh empty DB. Verified live via the provisioning API (`alert-rules` and `contact-points` both `[]`) after the pod `monitoring-grafana-5fff8c4bc6-7g9bt` was recreated ~20h earlier when the descheduler rebalanced pods off `bolofar` onto the new agent `bislipur`. Fix: added `grafana.persistence` (enabled, `storageClassName: longhorn`, 5Gi) to `monitoring/values.yaml` (commit `f421a3f`, pushed to main, ArgoCD self-heals) — validated with `helm template --kube-version v1.37.2`, which renders PVC `monitoring-grafana` and switches the Deployment volume to `persistentVolumeClaim`. Deployment (not StatefulSet), so no STS deletion needed; the rollout just creates the PVC and re-mounts it. **Alert rules and the Discord contact point must be re-created once manually** — the old emptyDir is gone and unrecoverable. From now on they survive restarts; consider also provisioning contact points via GitOps sidecar ConfigMaps so they live in git.
+
 ## 2026-12-17
 
 ### Fixed
