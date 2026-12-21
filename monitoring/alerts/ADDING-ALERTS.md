@@ -123,3 +123,4 @@ All severities go to the single Discord channel; the root policy groups by
 - `monitors/shelfie/alerting-example.yaml` — minimal app-owned example
 - `argocd/monitors-alerting-application.yaml` — the ArgoCD app that deploys `monitors/alerting/`
 - `monitoring/alerts/README.md` — full alerting runbook (sidecar, credentials, verification)
+- `monitoring/alerts/ALERT-QUERIES-LOKI-TEMPO.md` — LogQL/TraceQL alert samples (datasources `loki`/`tempo`, plus Prometheus span-metrics)
