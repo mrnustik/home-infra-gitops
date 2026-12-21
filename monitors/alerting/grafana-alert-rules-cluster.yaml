@@ -9,6 +9,13 @@
 #
 # All PromQL expressions were validated against live Prometheus data on
 # 2026-12-21. Evaluate in Grafana's Explore (datasource: prometheus) to re-check.
+#
+# NOTE on noDataState: every rule here uses `noDataState: OK`. On this Grafana
+# (13.x) provisioned `NoData` does NOT behave as documented — an empty query
+# result still produced a synthetic `DatasourceNoData` alert that fired to
+# Discord (verified live 2026-12-21: 19 phantom alerts). `OK` treats "no data"
+# as healthy, which is what we want: most of these expressions legitimately
+# return zero series when everything is fine (e.g. `up{job="x"} == 0`).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -37,7 +44,7 @@ data:
                   expr: kube_node_status_condition{condition="Ready",status!="true"} == 1
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 10m
             annotations:
@@ -56,7 +63,7 @@ data:
                   expr: kube_node_status_condition{condition="MemoryPressure",status="true"} == 1
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 10m
             annotations:
@@ -75,7 +82,7 @@ data:
                   expr: kube_node_status_condition{condition="DiskPressure",status="true"} == 1
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 10m
             annotations:
@@ -94,7 +101,7 @@ data:
                   expr: kube_node_status_condition{condition="PIDPressure",status="true"} == 1
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 10m
             annotations:
@@ -112,7 +119,7 @@ data:
                   expr: up{job="node-exporter"} == 0
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 5m
             annotations:
@@ -131,7 +138,7 @@ data:
                   expr: min by (node) (up{job="kubelet", instance=~".*:10250"}) == 0
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 10m
             annotations:
@@ -149,7 +156,7 @@ data:
                   expr: up{job="apiserver"} == 0
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 5m
             annotations:
@@ -167,7 +174,7 @@ data:
                   expr: sum by (code) (rate(apiserver_request_total{code=~"5.."}[5m])) > 0
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 10m
             annotations:
@@ -191,7 +198,7 @@ data:
                   expr: kube_pod_status_phase{phase="Pending"} == 1
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 15m
             annotations:
@@ -209,7 +216,7 @@ data:
                   expr: increase(kube_pod_container_status_restarts_total[1h]) > 3
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 15m
             annotations:
@@ -227,7 +234,7 @@ data:
                   expr: kube_pod_container_status_waiting_reason{reason=~"ImagePullBackOff|ErrImagePull|CreateContainerConfigError|InvalidImageName"} == 1
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 5m
             annotations:
@@ -245,7 +252,7 @@ data:
                   expr: kube_persistentvolumeclaim_status_phase{phase="Pending"} == 1
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 15m
             annotations:
@@ -263,7 +270,7 @@ data:
                   expr: kube_persistentvolumeclaim_status_phase{phase="Lost"} == 1
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 5m
             annotations:
@@ -281,7 +288,7 @@ data:
                   expr: longhorn_volume_robustness{state="degraded"} == 1
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 15m
             annotations:
@@ -299,7 +306,7 @@ data:
                   expr: longhorn_volume_robustness{state="faulted"} == 1
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 5m
             annotations:
@@ -323,7 +330,7 @@ data:
                   expr: min by (job) (up{namespace="monitoring", job!~"node-exporter"}) == 0
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 10m
             annotations:
@@ -341,7 +348,7 @@ data:
                   expr: argocd_app_info{sync_status!="Synced"} == 1
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 15m
             annotations:
@@ -359,7 +366,7 @@ data:
                   expr: argocd_app_info{health_status!="Healthy"} == 1
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 15m
             annotations:
@@ -377,7 +384,7 @@ data:
                   expr: sum(rate(prometheus_rule_evaluation_failures_total[5m])) > 0
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 10m
             annotations:
@@ -403,7 +410,7 @@ data:
                   expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * on(instance) group_left(nodename) node_uname_info < 0.15
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 10m
             annotations:
@@ -422,7 +429,7 @@ data:
                   expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * on(instance) group_left(nodename) node_uname_info < 0.05
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 5m
             annotations:
@@ -440,7 +447,7 @@ data:
                   expr: 1 - longhorn_node_storage_usage_bytes / longhorn_node_storage_capacity_bytes < 0.15
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 30m
             annotations:
@@ -458,7 +465,7 @@ data:
                   expr: kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes > 0.8
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 30m
             annotations:
@@ -476,7 +483,7 @@ data:
                   expr: kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes > 0.9
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 10m
             annotations:
@@ -494,7 +501,7 @@ data:
                   expr: (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info < 0.15
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 10m
             annotations:
@@ -512,7 +519,7 @@ data:
                   expr: (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info < 0.08
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 5m
             annotations:
@@ -530,7 +537,7 @@ data:
                   expr: prometheus_tsdb_storage_blocks_bytes > 5 * 1024 * 1024 * 1024
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 1h
             annotations:
@@ -548,7 +555,7 @@ data:
                   expr: increase(kube_pod_container_status_restarts_total[1h]) > 5
                   instant: true
                   refId: A
-            noDataState: NoData
+            noDataState: OK
             execErrState: Alerting
             for: 30m
             annotations:
