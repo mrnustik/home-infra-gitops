@@ -294,6 +294,9 @@ alloy:
           }
         }
         otelcol.exporter.prometheus "prometheus" {
+          // Keep service.name etc. as metric labels so Prometheus series stay
+          // queryable by service (docs: resource_to_telemetry_conversion).
+          resource_to_telemetry_conversion = true
           forward_to = [prometheus.remote_write.default.receiver]
         }
         prometheus.remote_write "default" {
@@ -308,11 +311,10 @@ alloy:
         otelcol.exporter.otlphttp "loki" {
           client {
             endpoint = "http://monitoring-loki.monitoring.svc.cluster.local:3100"
-
-            logs {
-              endpoint = "/otlp/v1/logs"
-            }
           }
+          // Per docs, otlphttp uses top-level *_endpoint args (no per-signal
+          // blocks); default would be client.endpoint + "/v1/logs".
+          logs_endpoint = "http://monitoring-loki.monitoring.svc.cluster.local:3100/otlp/v1/logs"
         }
   controller:
     type: daemonset
