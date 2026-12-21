@@ -288,7 +288,11 @@ alloy:
         }
 
         // Metrics -> batch -> Prometheus remote-write
-        otelcol.processor.batch "metrics" {}
+        otelcol.processor.batch "metrics" {
+          output {
+            metrics = [otelcol.exporter.prometheus.prometheus.input]
+          }
+        }
         otelcol.exporter.prometheus "prometheus" {
           forward_to = [prometheus.remote_write.default.receiver]
         }
