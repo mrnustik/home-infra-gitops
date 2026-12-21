@@ -266,7 +266,7 @@ alloy:
       create: true
       content: |
         // Single OTLP entry point for all three signals (gRPC :4317, HTTP :4318).
-        otlp "default" {
+        otelcol.receiver.otlp "default" {
           grpc {}
           http {}
 
