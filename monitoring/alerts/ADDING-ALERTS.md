@@ -124,3 +124,4 @@ All severities go to the single Discord channel; the root policy groups by
 - `argocd/monitors-alerting-application.yaml` — the ArgoCD app that deploys `monitors/alerting/`
 - `monitoring/alerts/README.md` — full alerting runbook (sidecar, credentials, verification)
 - `monitoring/alerts/ALERT-QUERIES-LOKI-TEMPO.md` — LogQL/TraceQL alert samples (datasources `loki`/`tempo`, plus Prometheus span-metrics)
+- `monitoring/alerts/ADDING-DASHBOARDS.md` — the dashboard equivalent: any ConfigMap labeled `grafana_dashboard: "1"` in your namespace becomes a Grafana dashboard (per-app folder via the `grafana_folder` annotation)

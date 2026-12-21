@@ -60,6 +60,21 @@ kube-prometheus-stack:
       # would overwrite another's in /etc/grafana/provisioning/alerting/.
       # Grafana provisions every YAML file in that folder regardless of name.
       enableUniqueFilenames: true
+      dashboards:
+        # kube-prometheus-stack already enables the dashboards sidecar with
+        # searchNamespace: ALL + label grafana_dashboard="1" (any ConfigMap/Secret
+        # in ANY namespace becomes a dashboard). We only add folderAnnotation:
+        # a `grafana_folder: <name>` annotation on the ConfigMap puts the dashboard
+        # into that Grafana folder (per-app folders) instead of the default one.
+        # Requires provider.foldersFromFilesStructure: true (set below).
+        # See monitoring/alerts/ADDING-DASHBOARDS.md for the app-side how-to.
+        folderAnnotation: grafana_folder
+        # Required by folderAnnotation: Grafana must mirror the folder structure
+        # the sidecar creates from the grafana_folder annotation. NOTE: this
+        # belongs UNDER sidecar.dashboards (single dashboards block — a second
+        # dashboards: key at this level would silently shadow the one above).
+        provider:
+          foldersFromFilesStructure: true
     # Additional datasources, rendered into the grafana-datasource ConfigMap
     # (Prometheus + Alertmanager are provisioned automatically by the chart)
     additionalDataSources:
