@@ -12,6 +12,17 @@ kube-prometheus-stack:
       userKey: admin-user
       passwordKey: admin-password
     adminUser: admin
+    # Inject the Discord webhook URL into the Grafana pod env so the
+    # provisioned contact point (Secret grafana-contact-points, label
+    # grafana_alert: "1", collected by the alerts sidecar below) can reference
+    # it as ${DISCORD_WEBHOOK_URL} in its provisioning YAML. Keeps the
+    # webhook out of git (AGENTS.md: never commit credentials) — the Secret
+    # grafana-discord-webhook is created out-of-band, key webhook-url.
+    envValueFrom:
+      DISCORD_WEBHOOK_URL:
+        secretKeyRef:
+          name: grafana-discord-webhook
+          key: webhook-url
     # Grafana's SQLite DB (grafana.db: alert rules, contact points, notification
     # policies) lives in /var/lib/grafana. Without a PVC the chart defaults to
     # an emptyDir, so EVERY pod restart/reschedule wiped all alerting config
@@ -28,6 +39,27 @@ kube-prometheus-stack:
           datasourceUid: tempo
           traceIdLabelName: trace_id
           urlDisplayLabel: View traces
+      # Alerts sidecar: watches ConfigMaps/Secrets labeled grafana_alert: "1"
+      # and copies them into /etc/grafana/provisioning/alerting/, where Grafana
+      # provisions them read-only (contact points, notification policies, rule
+      # groups). searchNamespace: ALL => apps in ANY namespace can ship
+      # their own alert config (label grafana_alert: "1") and it is picked up
+      # cluster-wide. The chart's ClusterRole already grants get/watch/list
+      # on configmaps+secrets cluster-wide. Base config: ConfigMap
+      # grafana-notification-policies (monitors/alerting/) + Secret
+      # grafana-contact-points (out-of-band, webhook never in git). This
+      # makes alerting config survive Grafana DB/PVC loss and cluster rebuilds
+      # (GitOps-managed), closing the gap left by the 2026-12-18 emptyDir DB
+      # loss. See monitoring/alerts/README.md.
+      alerts:
+        enabled: true
+        searchNamespace: ALL
+      # searchNamespace: ALL means apps in many namespaces ship alert files,
+      # often with identical keys (rule.yaml, alerts.yaml). Unique filenames
+      # (<namespace>_<resource>_<key>) prevent collisions where one app's file
+      # would overwrite another's in /etc/grafana/provisioning/alerting/.
+      # Grafana provisions every YAML file in that folder regardless of name.
+      enableUniqueFilenames: true
     # Additional datasources, rendered into the grafana-datasource ConfigMap
     # (Prometheus + Alertmanager are provisioned automatically by the chart)
     additionalDataSources:

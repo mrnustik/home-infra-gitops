@@ -1,0 +1,27 @@
+# Grafana alerting provisioning — contact points (REDACTED template).
+#
+# Collected by the kube-prometheus-stack grafana `alerts` sidecar from any
+# ConfigMap/Secret in ANY namespace labeled `grafana_alert: "1"` (sidecar
+# `searchNamespace: ALL`) and copied into /etc/grafana/provisioning/alerting/,
+# where Grafana provisions it read-only. This file is the template — the webhook
+# URL itself is NOT stored here (repo policy: never commit credentials).
+#
+# The deployed copy in the cluster lives in Secret `grafana-contact-points`
+# (namespace `monitoring`, label `grafana_alert: "1"`), whose
+# `contact-points.yaml` key has `settings.url: ${DISCORD_WEBHOOK_URL}` — Grafana
+# expands $VAR/${VAR} in provisioning files at load time. The DISCORD_WEBHOOK_URL
+# env var is injected into the Grafana pod via `grafana.envValueFrom` from
+# Secret `grafana-discord-webhook` (key `webhook-url`), created out-of-band.
+# See monitoring/alerts/README.md for the exact kubectl commands.
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: discord
+    receivers:
+      - uid: discord
+        type: discord
+        settings:
+          # Expanded from the DISCORD_WEBHOOK_URL env var of the Grafana pod;
+          # never committed to git (repo policy, AGENTS.md).
+          url: ${DISCORD_WEBHOOK_URL}
+        disableResolveMessage: false

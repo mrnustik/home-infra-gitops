@@ -1,0 +1,75 @@
+# Example: app-owned Grafana alert rules, picked up cluster-wide.
+#
+# Deployed by ArgoCD app `monitors-alerting` into namespace `shelfie` as a
+# demonstration that ANY app can create its own alerts in its OWN namespace:
+# the grafana `alerts` sidecar runs with searchNamespace: ALL, so this
+# ConfigMap — labeled grafana_alert: "1" — in namespace `shelfie` is copied
+# into /etc/grafana/provisioning/alerting/ and provisioned read-only.
+#
+# The root notification policy (grafana-notification-policies ConfigMap in
+# namespace `monitoring`) routes all alerts to the `discord` contact point,
+# so no per-app routing setup is needed.
+#
+# To alert for your own app, copy this pattern into your app's GitOps path:
+# one labeled ConfigMap holding the Grafana rule group (apiVersion: 1,
+# groups:) plus a PrometheusRule for Prometheus-side evaluation
+# (ruleSelectorNilUsesHelmValues: false picks up PrometheusRules in all
+# namespaces).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shelfie-alert-rules
+  namespace: shelfie
+  labels:
+    grafana_alert: "1"
+data:
+  rule.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: shelfie
+        folder: Shelfie
+        interval: 60s
+        rules:
+          - uid: shelfie-no-requests
+            title: Shelfie not serving requests
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 600
+                  to: 0
+                datasourceUid: prometheus
+                model:
+                  expr: sum(rate(http_requests_total{namespace="shelfie"}[10m])) or vector(0)
+                  instant: true
+                  refId: A
+            noDataState: Alerting
+            execErrState: Error
+            for: 10m
+            annotations:
+              summary: No HTTP requests to shelfie in the last 10 minutes
+            labels:
+              severity: warning
+---
+# Prometheus-side rule (evaluated by Prometheus). Kept here as the app-owned
+# example alongside the Grafana-provisioned group above.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: shelfie.rules
+  namespace: shelfie
+  labels:
+    app: shelfie
+spec:
+  groups:
+    - name: shelfie.rules
+      interval: 60s
+      rules:
+        - alert: ShelfieDown
+          expr: up{namespace="shelfie"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: Shelfie instance {{ $labels.instance }} is down

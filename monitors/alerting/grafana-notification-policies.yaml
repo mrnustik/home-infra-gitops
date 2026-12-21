@@ -1,0 +1,27 @@
+# Grafana alerting provisioning — notification policies (root policy).
+#
+# Deployed by ArgoCD app `monitors-alerting` (argocd/monitors-alerting-application.yaml)
+# into namespace `monitoring`. The grafana `alerts` sidecar (searchNamespace: ALL)
+# picks it up because of the `grafana_alert: "1"` label and copies it into
+# /etc/grafana/provisioning/alerting/, where Grafana provisions it read-only.
+#
+# Root policy with no matchers + receiver `discord` => every alert from every
+# namespace (including app-owned rules provisioned from other namespaces) is
+# routed to the Discord contact point without per-app routing setup.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-notification-policies
+  namespace: monitoring
+  labels:
+    grafana_alert: "1"
+data:
+  notification-policies.yaml: |
+    apiVersion: 1
+    policies:
+      - orgId: 1
+        receiver: discord
+        group_by: ['grafana_folder', 'alertname']
+        group_wait: 30s
+        group_interval: 5m
+        repeat_interval: 4h

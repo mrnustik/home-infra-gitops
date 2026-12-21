@@ -12,6 +12,13 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 - If a change is reverted, add a new `### Reverted` entry referencing the original — never delete history.
 - Read-only commands (`kubectl get`, `describe`, `logs`, ...) are not changes and do not need entries.
 
+## 2026-12-21
+
+### Added
+
+- **Grafana alerting is now GitOps-provisioned via the chart's alerts sidecar** (closes the TODOS.md alerting item): in `monitoring/values.yaml` enabled `kube-prometheus-stack.grafana.sidecar.alerts` (`enabled: true`, `searchNamespace: ALL`, `enableUniqueFilenames: true` on the sidecar level) plus `grafana.envValueFrom.DISCORD_WEBHOOK_URL` from out-of-band Secret `grafana-discord-webhook` — pushed to main, ArgoCD `monitoring` app self-heals, so the pod gains container `grafana-sc-alerts` (FOLDER=/etc/grafana/provisioning/alerting, LABEL=grafana_alert, RESOURCE=both, NAMESPACE=ALL) and the chart ClusterRole gets cluster-wide get/watch/list on configmaps+secrets. Validated with `helm template --kube-version v1.37.2`. Effect: any ConfigMap/Secret labeled `grafana_alert: "1"` in ANY namespace is provisioned into Grafana read-only, so apps can ship their own alert rules/contact points in their own namespace (example: `monitors/shelfie/alerting-example.yaml`). Why: after the 2026-12-18 emptyDir DB loss, alerting config must survive DB/PVC loss and cluster rebuilds from git, like datasources/dashboards.
+- **Root notification policy + Discord contact point now provisioned**: new ArgoCD `Application` `monitors-alerting` (`argocd/monitors-alerting-application.yaml`, path `monitors/alerting`, dest namespace `monitoring`, automated prune/selfHeal) deploying labeled ConfigMap `grafana-notification-policies` (root policy → receiver `discord`, group_by grafana_folder+alertname, 30s/5m/4h). The Discord contact point is created OUT-OF-BAND as labeled Secret `grafana-contact-points` (webhook URL referenced as `${DISCORD_WEBHOOK_URL}`, expanded by Grafana from the Grafana pod env injected from Secret `grafana-discord-webhook`; webhook itself created via `kubectl create secret generic ... --from-literal=webhook-url=<redacted>`) — no credential in git per AGENTS.md. Redacted template + full runbook committed at `monitoring/alerts/` (`contact-points.yaml`, `README.md`).
+
 ## 2026-12-18
 
 ### Fixed
