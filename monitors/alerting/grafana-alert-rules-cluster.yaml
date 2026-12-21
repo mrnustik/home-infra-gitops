@@ -1,0 +1,557 @@
+# Cluster-wide Grafana alert rules (Tier 1 criticals + Tier 2 capacity).
+#
+# Deployed by ArgoCD app `monitors-alerting` (argocd/monitors-alerting-application.yaml)
+# into namespace `monitoring`. The grafana `alerts` sidecar (searchNamespace: ALL) picks
+# it up via the `grafana_alert: "1"` label and writes it to
+# /etc/grafana/provisioning/alerting/, where Grafana provisions it read-only in
+# folder "Cluster". All alerts are routed to the `discord` contact point by the
+# root notification policy (grafana-notification-policies.yaml in this dir).
+#
+# All PromQL expressions were validated against live Prometheus data on
+# 2026-12-21. Evaluate in Grafana's Explore (datasource: prometheus) to re-check.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-alert-rules
+  namespace: monitoring
+  labels:
+    grafana_alert: "1"
+data:
+  cluster.yaml: |
+    apiVersion: 1
+    groups:
+      # ---------- Tier 1: cluster / infra criticals ----------
+      - orgId: 1
+        name: cluster-nodes
+        folder: Cluster
+        interval: 60s
+        rules:
+          - uid: kubenodenotready
+            title: Node {{ $labels.node }} is NotReady
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: kube_node_status_condition{condition="Ready",status!="true"} == 1
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 10m
+            annotations:
+              summary: Node {{ $labels.node }} has been NotReady for 10m
+              description: kubelet stopped reporting Ready (or never did) — workloads on this node may not run.
+            labels:
+              severity: critical
+          - uid: kubenodememorypressure
+            title: Node {{ $labels.node }} under MemoryPressure
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: kube_node_status_condition{condition="MemoryPressure",status="true"} == 1
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 10m
+            annotations:
+              summary: Node {{ $labels.node }} MemoryPressure=true for 10m
+              description: Kubelet is evicting pods due to memory — expect OOM kills / evictions.
+            labels:
+              severity: critical
+          - uid: kubenodediskpressure
+            title: Node {{ $labels.node }} under DiskPressure
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: kube_node_status_condition{condition="DiskPressure",status="true"} == 1
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 10m
+            annotations:
+              summary: Node {{ $labels.node }} DiskPressure=true for 10m
+              description: Root or image filesystem is nearly full — kubelet evicts pods and image pulls fail.
+            labels:
+              severity: critical
+          - uid: kubenodepidpressure
+            title: Node {{ $labels.node }} under PIDPressure
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: kube_node_status_condition{condition="PIDPressure",status="true"} == 1
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 10m
+            annotations:
+              summary: Node {{ $labels.node }} PIDPressure=true for 10m
+            labels:
+              severity: critical
+          - uid: nodeexporterdown
+            title: node-exporter down on {{ $labels.instance }}
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: up{job="node-exporter"} == 0
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 5m
+            annotations:
+              summary: node-exporter target {{ $labels.instance }} (pod {{ $labels.pod }}) has been down for 5m
+              description: Node-level metrics (disk, memory, fs) from this host are missing — capacity alerts may be blind.
+            labels:
+              severity: critical
+          - uid: kubeletdown
+            title: kubelet down on node {{ $labels.node }}
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: min by (node) (up{job="kubelet", instance=~".*:10250"}) == 0
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 10m
+            annotations:
+              summary: kubelet scrape on node {{ $labels.node }} failing for 10m — node likely NotReady.
+            labels:
+              severity: critical
+          - uid: kubeapiserverdown
+            title: Kubernetes API server unreachable from Prometheus
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: up{job="apiserver"} == 0
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 5m
+            annotations:
+              summary: Prometheus cannot scrape the kube-apiserver for 5m — the cluster may be unreachable.
+            labels:
+              severity: critical
+          - uid: kubeapiservererrors
+            title: kube-apiserver 5xx error rate elevated
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 300, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: sum by (code) (rate(apiserver_request_total{code=~"5.."}[5m])) > 0
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 10m
+            annotations:
+              summary: 'API server returning {{ $labels.code }} responses (rate {{ $values.A }} req/s) for 10m'
+            labels:
+              severity: warning
+
+      - orgId: 1
+        name: cluster-pods-storage
+        folder: Cluster
+        interval: 60s
+        rules:
+          - uid: kubepodpending
+            title: Pod {{ $labels.namespace }}/{{ $labels.pod }} Pending
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 900, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: kube_pod_status_phase{phase="Pending"} == 1
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 15m
+            annotations:
+              summary: 'Pod {{ $labels.namespace }}/{{ $labels.pod }} stuck Pending for 15m (often unschedulable volume or image pull)'
+            labels:
+              severity: warning
+          - uid: kubepodcrashlooping
+            title: Pod {{ $labels.namespace }}/{{ $labels.pod }} restarting frequently
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 3600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: increase(kube_pod_container_status_restarts_total[1h]) > 3
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 15m
+            annotations:
+              summary: 'Container in {{ $labels.namespace }}/{{ $labels.pod }} restarted >3 times in the last hour (CrashLoopBackOff etc.)'
+            labels:
+              severity: critical
+          - uid: kubecontainerimagepull
+            title: Container {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} cannot pull image
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: kube_pod_container_status_waiting_reason{reason=~"ImagePullBackOff|ErrImagePull|CreateContainerConfigError|InvalidImageName"} == 1
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 5m
+            annotations:
+              summary: 'Waiting reason {{ $labels.reason }} — check image name/registry credentials.'
+            labels:
+              severity: critical
+          - uid: kubepvcpending
+            title: PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} Pending
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 900, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: kube_persistentvolumeclaim_status_phase{phase="Pending"} == 1
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 15m
+            annotations:
+              summary: 'PVC {{ $labels.persistentvolumeclaim }} in {{ $labels.namespace }} not bound for 15m — check Longhorn/Provisioner.'
+            labels:
+              severity: warning
+          - uid: kubepvclost
+            title: PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} LOST
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 300, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: kube_persistentvolumeclaim_status_phase{phase="Lost"} == 1
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 5m
+            annotations:
+              summary: PVC {{ $labels.persistentvolumeclaim }} bound to a missing PV — data at risk.
+            labels:
+              severity: critical
+          - uid: longhornvolumedegraded
+            title: Longhorn volume {{ $labels.volume }} ({{ $labels.pvc_namespace }}/{{ $labels.pvc }}) degraded
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 900, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: longhorn_volume_robustness{state="degraded"} == 1
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 15m
+            annotations:
+              summary: Longhorn volume {{ $labels.volume }} degraded for 15m — some replicas unavailable; data redundancy reduced.
+            labels:
+              severity: warning
+          - uid: longhornvolumefaulted
+            title: Longhorn volume {{ $labels.volume }} ({{ $labels.pvc_namespace }}/{{ $labels.pvc }}) FAULTED
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 300, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: longhorn_volume_robustness{state="faulted"} == 1
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 5m
+            annotations:
+              summary: 'Longhorn volume {{ $labels.volume }} is FAULTED — all replicas down, PVC I/O is failing NOW.'
+            labels:
+              severity: critical
+
+      - orgId: 1
+        name: cluster-controlplane-apps
+        folder: Cluster
+        interval: 60s
+        rules:
+          - uid: monitoringcomponentdown
+            title: Monitoring component down — job {{ $labels.job }}
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: min by (job) (up{namespace="monitoring", job!~"node-exporter"}) == 0
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 10m
+            annotations:
+              summary: 'Scrape of job {{ $labels.job }} in monitoring ns failing for 10m — Prometheus/Alertmanager/Grafana/Loki/Tempo/KSM/operator.'
+            labels:
+              severity: critical
+          - uid: argocdappoutofsync
+            title: ArgoCD app {{ $labels.name }} OutOfSync ({{ $labels.sync_status }})
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 900, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: argocd_app_info{sync_status!="Synced"} == 1
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 15m
+            annotations:
+              summary: App {{ $labels.name }} ({{ $labels.repo }}) not Synced for 15m — drift from git.
+            labels:
+              severity: warning
+          - uid: argocdappdegraded
+            title: ArgoCD app {{ $labels.name }} Degraded ({{ $labels.health_status }})
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 900, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: argocd_app_info{health_status!="Healthy"} == 1
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 15m
+            annotations:
+              summary: App {{ $labels.name }} health {{ $labels.health_status }} for 15m — some resource unhealthy.
+            labels:
+              severity: critical
+          - uid: prometheusruleevalfailures
+            title: Prometheus rule evaluation failures > 0
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 300, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: sum(rate(prometheus_rule_evaluation_failures_total[5m])) > 0
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 10m
+            annotations:
+              summary: 'Prometheus failing to evaluate rules (rate {{ $values.A }}/s) — some alerts may be silently not firing.'
+            labels:
+              severity: warning
+
+      # ---------- Tier 2: capacity & resources ----------
+      - orgId: 1
+        name: cluster-capacity
+        folder: Cluster
+        interval: 60s
+        rules:
+          # instance -> node name via node_uname_info{nodename} (verified join)
+          - uid: nodediskspacelow-warning
+            title: Node {{ $labels.nodename }} root disk only {{ $values.A | humanizePercentage }} free
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * on(instance) group_left(nodename) node_uname_info < 0.15
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 10m
+            annotations:
+              summary: Root filesystem on {{ $labels.nodename }} below 15% free for 10m
+              description: Clean up or expand the disk — kubelet will start evicting pods at lower thresholds.
+            labels:
+              severity: warning
+          - uid: nodediskspacelow-critical
+            title: Node {{ $labels.nodename }} root disk critically low ({{ $values.A | humanizePercentage }} free)
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 300, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * on(instance) group_left(nodename) node_uname_info < 0.05
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 5m
+            annotations:
+              summary: Root filesystem on {{ $labels.nodename }} below 5% free — DiskPressure imminent.
+            labels:
+              severity: critical
+          - uid: longhornnodecapacitylow
+            title: Longhorn node {{ $labels.node }} storage below 15% free
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 1800, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: 1 - longhorn_node_storage_usage_bytes / longhorn_node_storage_capacity_bytes < 0.15
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 30m
+            annotations:
+              summary: 'Longhorn disk on {{ $labels.node }} has less than 15% free (actual usage, not reservation) — Longhorn will mark the disk unschedulable soon.'
+            labels:
+              severity: warning
+          - uid: pvcusagehigh-warning
+            title: PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} {{ $values.A | humanizePercentage }} full
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 1800, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes > 0.8
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 30m
+            annotations:
+              summary: PVC {{ $labels.persistentvolumeclaim }} in {{ $labels.namespace }} over 80% full.
+            labels:
+              severity: warning
+          - uid: pvcusagehigh-critical
+            title: PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} critically full ({{ $values.A | humanizePercentage }})
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes > 0.9
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 10m
+            annotations:
+              summary: PVC {{ $labels.persistentvolumeclaim }} in {{ $labels.namespace }} over 90% full — writes will fail soon.
+            labels:
+              severity: critical
+          - uid: nodememorylow-warning
+            title: Node {{ $labels.nodename }} only {{ $values.A | humanizePercentage }} memory available
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info < 0.15
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 10m
+            annotations:
+              summary: '{{ $labels.nodename }} has less than 15% memory available for 10m — bolofar hit ~80% usage before agents joined; watch it.'
+            labels:
+              severity: warning
+          - uid: nodememorylow-critical
+            title: Node {{ $labels.nodename }} critically low memory ({{ $values.A | humanizePercentage }} available)
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 300, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * on(instance) group_left(nodename) node_uname_info < 0.08
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 5m
+            annotations:
+              summary: '{{ $labels.nodename }} has under 8% memory available — OOM kills imminent.'
+            labels:
+              severity: critical
+          - uid: prometheustsdbhigh
+            title: Prometheus TSDB using {{ $values.A | humanize1024 }}B (retentionSize 6GB)
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 3600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: prometheus_tsdb_storage_blocks_bytes > 5 * 1024 * 1024 * 1024
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 1h
+            annotations:
+              summary: Prometheus block storage above 5GiB for 1h (cap is 6GB retentionSize) — retention may truncate early.
+            labels:
+              severity: warning
+          - uid: kubepodrestartingfrequently
+            title: Pod {{ $labels.namespace }}/{{ $labels.pod }} restarted {{ $values.A }} times in 1h
+            condition: A
+            data:
+              - refId: A
+                relativeTimeRange: { from: 3600, to: 0 }
+                datasourceUid: prometheus
+                model:
+                  expr: increase(kube_pod_container_status_restarts_total[1h]) > 5
+                  instant: true
+                  refId: A
+            noDataState: NoData
+            execErrState: Alerting
+            for: 30m
+            annotations:
+              summary: '{{ $labels.namespace }}/{{ $labels.pod }} container restarted more than 5 times in the last hour.'
+            labels:
+              severity: warning
