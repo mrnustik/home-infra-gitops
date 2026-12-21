@@ -16,3 +16,6 @@ dependencies:
   - name: tempo
     version: 1.26.5
     repository: https://grafana-community.github.io/helm-charts
+  - name: alloy
+    version: 1.17.0
+    repository: https://grafana.github.io/helm-charts

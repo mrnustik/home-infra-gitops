@@ -1,0 +1,30 @@
+# Cluster-wide entry point for the observability pipeline: OTLP gRPC :4317,
+# OTLP HTTP :4318, plus the Alloy UI/metrics :12345. DNS:
+# alloy.monitoring.svc.cluster.local
+apiVersion: v1
+kind: Service
+metadata:
+  name: alloy
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: alloy
+    app.kubernetes.io/instance: monitoring
+    app.kubernetes.io/part-of: alloy
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: alloy
+    app.kubernetes.io/instance: monitoring
+  ports:
+    - name: otlp-grpc
+      port: 4317
+      targetPort: 4317
+      protocol: TCP
+    - name: otlp-http
+      port: 4318
+      targetPort: 4318
+      protocol: TCP
+    - name: http-metrics
+      port: 12345
+      targetPort: 12345
+      protocol: TCP

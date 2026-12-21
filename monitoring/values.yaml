@@ -246,3 +246,67 @@ tempo:
   # Expose the metrics-generator ring status for debugging
   serviceMonitor:
     enabled: true
+
+# Grafana Alloy: single OTLP entry point for the cluster's observability
+# pipeline. Apps send traces/metrics/logs via OTLP to
+# alloy.monitoring.svc.cluster.local:4317 (gRPC) / :4318 (HTTP); Alloy fans
+# them out to Tempo (traces), Loki (logs) and Prometheus remote-write
+# (metrics). Deployed as a DaemonSet so every node has a local collector,
+# with a Service for cluster-wide access from any namespace.
+alloy:
+  fullnameOverride: alloy
+  # The subchart's Service only exposes the Alloy UI/metrics port; the OTLP
+  # Service (name `alloy`, ports 4317/4318/12345) is defined in
+  # monitoring/templates/alloy-service.yaml so apps can use
+  # alloy.monitoring.svc.cluster.local:4317 as the single entry point.
+  service:
+    enabled: false
+  alloy:
+    configMap:
+      create: true
+      content: |
+        // Single OTLP entry point for all three signals (gRPC :4317, HTTP :4318).
+        otlp "default" {
+          grpc {}
+          http {}
+
+          output {
+            traces  = [otelcol.exporter.otlp.tempo.input]
+            metrics = [otelcol.processor.batch.metrics.input]
+            logs    = [otelcol.exporter.otlphttp.loki.input]
+          }
+        }
+
+        // Traces -> Tempo OTLP gRPC
+        otelcol.exporter.otlp "tempo" {
+          client {
+            endpoint = "monitoring-tempo.monitoring.svc.cluster.local:4317"
+            tls {
+              insecure = true
+            }
+          }
+        }
+
+        // Metrics -> batch -> Prometheus remote-write
+        otelcol.processor.batch "metrics" {}
+        otelcol.exporter.prometheus "prometheus" {
+          forward_to = [prometheus.remote_write.default.receiver]
+        }
+        prometheus.remote_write "default" {
+          endpoint {
+            url = "http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090/api/v1/write"
+          }
+        }
+
+        // Logs -> Loki 3.x native OTLP endpoint. Loki automatically promotes
+        // the service.name resource attribute to the service_name label, so
+        // LogQL like {service_name="shelfie-api"} works.
+        otelcol.exporter.otlphttp "loki" {
+          client {
+            endpoint = "http://loki.monitoring.svc.cluster.local:3100/otlp/v1/logs"
+          }
+        }
+  controller:
+    type: daemonset
+  serviceMonitor:
+    enabled: false
