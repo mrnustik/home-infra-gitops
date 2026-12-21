@@ -307,7 +307,11 @@ alloy:
         // LogQL like {service_name="shelfie-api"} works.
         otelcol.exporter.otlphttp "loki" {
           client {
-            endpoint = "http://loki.monitoring.svc.cluster.local:3100/otlp/v1/logs"
+            endpoint = "http://monitoring-loki.monitoring.svc.cluster.local:3100"
+
+            logs {
+              endpoint = "/otlp/v1/logs"
+            }
           }
         }
   controller:
