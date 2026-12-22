@@ -12,6 +12,12 @@ Changelog for all changes made to the k3s cluster by the assistant (context `k3s
 - If a change is reverted, add a new `### Reverted` entry referencing the original — never delete history.
 - Read-only commands (`kubectl get`, `describe`, `logs`, ...) are not changes and do not need entries.
 
+## 2026-12-22
+
+### Removed
+
+- **Deleted empty leftover namespace `argotest`** (kubectl delete namespace argotest) — contained no resources, unused since cluster creation 59d ago.
+
 ## 2026-12-21
 
 ### Added
